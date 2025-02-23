@@ -1,6 +1,7 @@
 from binance.client import Client
 import pandas as pd
 import numpy as np
+from datetime import datetime
 
 class BinanceDataFetcher:
     def __init__(self, api_key=None, api_secret=None):
@@ -16,7 +17,8 @@ class BinanceDataFetcher:
             "taker_buy_base", "taker_buy_quote", "ignore"
         ])
         df["timestamp"] = pd.to_datetime(df["timestamp"], unit='ms')
-        df = df[["timestamp", "open", "high", "low", "close", "volume"]].astype(float)
+        df = df[["timestamp", "open", "high", "low", "close", "volume"]]
+        df[["open", "high", "low", "close", "volume"]] = df[["open", "high", "low", "close", "volume"]].astype(float)
         return df
 
 class TechnicalIndicators:
@@ -59,8 +61,16 @@ class CryptoDataPipeline:
         df = TechnicalIndicators.add_rsi(df)
         df = TechnicalIndicators.add_macd(df)
         return df
+    
+    def save_to_csv(self, df, symbol="ADAUSDT"):
+        """Save processed data to CSV with timestamp in filename."""
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        filename = f"{symbol}_data_{timestamp}.csv"
+        df.to_csv(filename, index=False)
+        print(f"Data saved to {filename}")
 
 if __name__ == "__main__":
     pipeline = CryptoDataPipeline()
     ada_data = pipeline.get_processed_data()
+    pipeline.save_to_csv(ada_data)
     print(ada_data.tail())
