@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "catallizo"
 version = "1.0.0"
-description = "BUY / SELL / HOLD stock signals from price history, with walk-forward testing, an honest backtest and a web dashboard"
+description = "BUY / SELL / HOLD stock signals from price history, with walk-forward testing, an honest backtest and a trading terminal UI"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }

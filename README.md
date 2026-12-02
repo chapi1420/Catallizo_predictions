@@ -1,29 +1,31 @@
-# Catallizo · Signals, tested honestly
+# Catallizo Predictions
 
-A stock signal app: it downloads daily prices, predicts **BUY**, **SELL** or **HOLD** for the next 5 trading days, explains why, and then does what most trading-bot projects skip: it **tests itself honestly** and shows you the result.
+Daily BUY / SELL / HOLD signals for stocks, ETFs, indices and crypto, from a model that predicts whether the price will be higher in 5 trading days. Every number shown is out-of-sample, and the strategy is backtested against buy-and-hold.
 
 ![CI](https://github.com/chapi1420/Catallizo_predictions/actions/workflows/ci.yml/badge.svg)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-![Catallizo dashboard](docs/dashboard-light.png)
+![Catallizo terminal](docs/terminal.png)
 
-> **Not financial advice.** This is an educational project about building and evaluating a prediction system correctly.
+> Not financial advice.
 
-## What you see
+## Interface
 
-| Section | What it shows |
+| Area | Contents |
 |---|---|
-| **Signal** | BUY, SELL or HOLD, the probability that the price is higher in 5 trading days, and where that falls on the SELL / HOLD / BUY meter |
-| **Why the model thinks so** | The five indicators that pushed today's prediction up or down the most, and by how much |
-| **Price and past signals** | The price, the model's signal for every day (the coloured strip), and the points where it switched to BUY or SELL |
-| **If you had followed the signals** | A backtest of the strategy against simply buying and holding, including trading costs |
-| **Indicators today** | RSI, MACD, the trend vs. the 200-day average and volatility, in plain words |
-| **Is the model any good?** | The model's hit rate next to "always guess up" and a coin flip, and a plain-English verdict |
+| Ticker bar | Last price, 1D change, signal, P(up), 52-week range, 20D average volume, RSI 14, MACD histogram, distance from SMA200, annualised volatility |
+| Chart | Candlesticks (6M, 1Y) or close line (3Y and longer), volume, BUY ▲ / SELL ▼ switches, daily signal strip, OHLC readout and crosshair |
+| Signal | Today's signal and P(up) against the 45% / 55% thresholds |
+| Drivers | Top five features by contribution to today's log-odds |
+| Out-of-sample | Hit rate, always-up rate, edge, ROC-AUC, BUY and SELL precision |
+| Parameters | Model, features, training days, validation scheme, target, thresholds, cost |
+| Backtest | Equity curves and total return, CAGR, Sharpe, max drawdown, trades, exposure |
+| Signal log | Every BUY / SELL switch with its price, duration and the stock's move until the next switch |
 
-Works for any ticker Yahoo Finance knows: stocks (`GOOGL`), ETFs (`QQQ`), indices (`^GSPC`) and crypto (`BTC-USD`). Light and dark themes follow your system.
+Press `/` to search any ticker Yahoo Finance knows (`GOOGL`, `QQQ`, `^GSPC`, `BTC-USD`).
 
-<p align="center"><img src="docs/dashboard-mobile.png" width="320" alt="Dashboard on a phone" /></p>
+<p align="center"><img src="docs/terminal-mobile.png" width="300" alt="Terminal on a phone" /></p>
 
 ## The honest result
 
@@ -69,7 +71,7 @@ git clone https://github.com/chapi1420/Catallizo_predictions.git
 cd Catallizo_predictions
 pip install -e ".[dev]"
 
-make run        # dashboard at http://127.0.0.1:8000
+make run        # terminal at http://127.0.0.1:8000
 make report     # the same analysis in the terminal
 make test       # 39 tests, no internet needed
 ```
@@ -93,10 +95,10 @@ make test       # 39 tests, no internet needed
 │   ├── model.py         # model, walk-forward evaluation, explanations
 │   ├── signals.py       # probability -> BUY / SELL / HOLD
 │   ├── backtest.py      # strategy vs. buy-and-hold
-│   ├── analysis.py      # everything the dashboard needs, for one ticker
-│   ├── api.py           # FastAPI: JSON API and the dashboard
+│   ├── analysis.py      # everything the terminal needs, for one ticker
+│   ├── api.py           # FastAPI: JSON API and the terminal
 │   └── __main__.py      # python -m catallizo AAPL MSFT
-├── web/                 # dashboard: HTML, CSS and JavaScript, charts drawn in SVG (no framework)
+├── web/                 # trading terminal: HTML, CSS and JavaScript, candlestick charts in SVG (no framework)
 ├── tests/               # 39 tests on generated prices
 └── docs/                # screenshots
 ```
@@ -110,7 +112,7 @@ make test       # 39 tests, no internet needed
 
 ## Tech
 
-Python · pandas · scikit-learn · yfinance · FastAPI · vanilla JavaScript with SVG charts · pytest · Ruff · GitHub Actions
+Python · pandas · scikit-learn · yfinance · FastAPI · vanilla JavaScript with SVG candlestick charts · pytest · Ruff · GitHub Actions
 
 ## Author
 
