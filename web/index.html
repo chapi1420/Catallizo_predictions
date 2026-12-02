@@ -41,18 +41,38 @@
       <div class="toolbar">
         <div class="seg" id="ranges">
           <button data-range="126">6M</button>
-          <button data-range="252" class="on">1Y</button>
+          <button data-range="252">1Y</button>
           <button data-range="756">3Y</button>
           <button data-range="1260">5Y</button>
           <button data-range="0">All</button>
         </div>
-        <div id="ohlc" class="ohlc num"></div>
-        <button id="refresh" class="icon-btn" title="Reload data" aria-label="Reload data">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9" /><path d="M12.5 1.5v3h-3" /></svg>
-        </button>
+        <span class="sep"></span>
+        <div class="seg" id="chart-type">
+          <button data-type="candles" title="Candles" aria-label="Candles">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2v12M12 3v11" /><rect x="2.5" y="5" width="3" height="6" /><rect x="10.5" y="6" width="3" height="4" /></svg>
+          </button>
+          <button data-type="line" title="Line" aria-label="Line">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 12l4-5 3 3 6-7" /></svg>
+          </button>
+        </div>
+        <span class="sep"></span>
+        <div class="menu-wrap">
+          <button id="ind-btn" class="tool-btn" aria-haspopup="true">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 13.5h13M3 10l3-4 3 2 4-5" /></svg>
+            Indicators <span id="ind-count" class="count"></span>
+          </button>
+          <div id="ind-menu" class="menu" hidden></div>
+        </div>
+        <div class="zoom">
+          <button id="zoom-out" class="icon-btn" title="Zoom out (−)" aria-label="Zoom out"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9" /></svg></button>
+          <button id="zoom-in" class="icon-btn" title="Zoom in (+)" aria-label="Zoom in"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9M8 3.5v9" /></svg></button>
+          <button id="zoom-reset" class="icon-btn" title="Reset view (0, or double-click the chart)" aria-label="Reset view"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" /></svg></button>
+          <button id="refresh" class="icon-btn" title="Reload data" aria-label="Reload data">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9" /><path d="M12.5 1.5v3h-3" /></svg>
+          </button>
+        </div>
       </div>
       <div id="price-chart" class="chart"></div>
-      <div class="strip-row"><span class="dim">Signal</span><div id="strip" class="strip"></div></div>
     </section>
 
     <aside class="panel side">
@@ -110,6 +130,6 @@
     <a href="/docs">API</a>
   </footer>
 
-  <script src="/static/app.js"></script>
+  <script type="module" src="/static/app.js"></script>
 </body>
 </html>

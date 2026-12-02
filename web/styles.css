@@ -93,10 +93,7 @@ body.loading .layout { opacity: 0.5; }
 .seg button, .tabs button { color: var(--text-2); padding: 4px 8px; border-radius: 4px; font-weight: 500; }
 .seg button:hover { color: var(--text); }
 .seg button.on { color: var(--text); background: var(--raised); }
-.ohlc { display: flex; gap: 10px; color: var(--text-2); white-space: nowrap; overflow: hidden; }
-.ohlc b { font-weight: 400; color: var(--text); }
-.live-tag { color: var(--bg); background: var(--text-2); padding: 0 4px; border-radius: 2px; font-size: 10px; font-weight: 600; }
-.icon-btn { margin-left: auto; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 4px; color: var(--text-2); }
+.icon-btn { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 4px; color: var(--text-2); }
 .icon-btn:hover { background: var(--raised); color: var(--text); }
 .icon-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
 .icon-btn.spin svg { animation: spin 0.8s linear infinite; }
@@ -106,17 +103,42 @@ body.loading .layout { opacity: 0.5; }
 @keyframes flash-up { from { background: color-mix(in srgb, var(--up) 30%, transparent); } }
 @keyframes flash-down { from { background: color-mix(in srgb, var(--down) 30%, transparent); } }
 
+/* Chart toolbar */
+.sep { width: 1px; height: 16px; background: var(--line); }
+.seg svg, .tool-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; vertical-align: -2px; }
+.tool-btn { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-weight: 500; padding: 4px 8px; border-radius: 4px; }
+.tool-btn:hover { color: var(--text); background: var(--raised); }
+.count { min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--raised); color: var(--text); font-size: 10px; text-align: center; }
+.count:empty { display: none; }
+.zoom { margin-left: auto; display: flex; gap: 2px; }
+.menu-wrap { position: relative; }
+.menu {
+  position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; width: 210px; padding: 6px;
+  background: var(--raised); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+}
+.menu-group { color: var(--text-3); font-size: 11px; padding: 8px 8px 4px; }
+.menu-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 4px; cursor: pointer; }
+.menu-item:hover { background: var(--hover); }
+.menu-item input { accent-color: var(--text); margin: 0; }
+.menu-item i { width: 10px; height: 2px; }
+
 /* Charts */
-.chart { position: relative; flex: 1; min-height: 340px; cursor: crosshair; }
+.chart { position: relative; flex: 1; min-height: 340px; }
+#price-chart { min-height: 420px; }
+.chart-top { cursor: crosshair; touch-action: none; }
+.chart-top.dragging { cursor: grabbing; }
+.ov { fill: none; stroke-width: 1.2; }
+.pane-line { stroke: var(--line); }
+.ref-line { stroke: var(--text-3); stroke-dasharray: 3 3; opacity: 0.6; }
+.band { fill: #fff; opacity: 0.025; }
+.legend-text { font-size: 11px; fill: var(--text-2); font-variant-numeric: tabular-nums; pointer-events: none; }
+.lg-k { fill: var(--text-3); }
 .chart svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .axis { font-size: 11px; fill: var(--text-3); font-variant-numeric: tabular-nums; }
 .grid-line { stroke: var(--line); }
 .cross { stroke: var(--text-3); stroke-dasharray: 3 3; }
 .tag rect { fill: var(--raised); }
 .tag text { fill: var(--text); font-size: 11px; font-variant-numeric: tabular-nums; }
-.strip-row { display: flex; align-items: center; gap: 10px; height: 26px; padding: 0 64px 0 12px; border-top: 1px solid var(--line); font-size: 11px; }
-.strip { flex: 1; height: 6px; background: var(--raised); }
-.strip svg { width: 100%; height: 100%; display: block; }
 
 /* Side panel */
 .block { padding: 12px 16px 14px; border-bottom: 1px solid var(--line); }
@@ -190,6 +212,8 @@ body.loading .layout { opacity: 0.5; }
   .search { width: 140px; }
 }
 @media (max-width: 640px) {
+  .chart-panel .toolbar { flex-wrap: wrap; height: auto; min-height: 36px; padding: 6px 12px; row-gap: 6px; }
+  .chart-panel .sep { display: none; }
   .nav { gap: 12px; }
   .logo { font-size: 0; gap: 0; }
   .stats { gap: 16px; }
