@@ -1,7 +1,7 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const state = { data: null, range: 252, ticker: null };
+const state = { data: null, range: 252, ticker: null, quoteTimer: null, hovering: false };
 
 // ---------- formatting ----------
 const fixed = (v, d = 2) => v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -32,7 +32,7 @@ async function loadWatchlist() {
   return list;
 }
 
-async function select(ticker) {
+async function select(ticker, refresh = false) {
   ticker = ticker.trim().toUpperCase();
   if (!ticker) return;
   state.ticker = ticker;
@@ -41,23 +41,78 @@ async function select(ticker) {
   $("status").className = "status";
   $("status").textContent = `Loading ${ticker}…`;
   document.body.classList.add("loading");
+  $("refresh").classList.add("spin");
+  clearInterval(state.quoteTimer);
   try {
-    const data = await getJSON(`/api/analysis/${encodeURIComponent(ticker)}`);
+    const data = await getJSON(`/api/analysis/${encodeURIComponent(ticker)}${refresh ? "?refresh=true" : ""}`);
     if (state.ticker !== ticker) return;
     state.data = data;
+    if (data.ticker !== ticker) {
+      state.ticker = data.ticker; // e.g. BTC-USD -> BTC-USDT
+      history.replaceState(null, "", `#${data.ticker}`);
+    }
     $("status").textContent = "";
     render();
+    startQuotes();
   } catch (err) {
     $("status").className = "status error";
     $("status").textContent = `${ticker}: ${err.message}`;
   } finally {
     document.body.classList.remove("loading");
+    $("refresh").classList.remove("spin");
   }
+}
+
+// ---------- live quotes ----------
+function startQuotes() {
+  clearInterval(state.quoteTimer);
+  const every = state.data.delayed ? 30000 : 3000;
+  state.quoteTimer = setInterval(pollQuote, every);
+  setUpdated(new Date());
+}
+
+async function pollQuote() {
+  const ticker = state.ticker;
+  try {
+    const q = await getJSON(`/api/quote/${encodeURIComponent(ticker)}`);
+    if (state.ticker === q.ticker && state.data) applyQuote(q);
+  } catch {
+    // keep the last price; the next poll will try again
+  }
+}
+
+function applyQuote(q) {
+  const d = state.data;
+  const before = d.price;
+  d.price = q.price;
+  d.change_1d = q.price / d.previous_close - 1;
+  if (d.live_bar) {
+    const c = d.chart;
+    const i = c.close.length - 1;
+    c.close[i] = q.price;
+    c.high[i] = Math.max(c.high[i], q.price);
+    c.low[i] = Math.min(c.low[i], q.price);
+    if (!state.hovering) renderPrice();
+  }
+  renderTicker(d);
+  if (q.price !== before) {
+    const cls = q.price > before ? "flash-up" : "flash-down";
+    $("last").classList.remove("flash-up", "flash-down");
+    void $("last").offsetWidth;
+    $("last").classList.add(cls);
+  }
+  setUpdated(new Date());
+}
+
+function setUpdated(when) {
+  $("updated").textContent = `Updated ${when.toLocaleTimeString("en-GB")}`;
 }
 
 // ---------- render ----------
 function render() {
   const d = state.data;
+  $("source").className = `source ${d.delayed ? "" : "realtime"}`;
+  $("source").innerHTML = `<i></i>${d.source} · ${d.delayed ? "delayed" : "real time"}`;
   renderTicker(d);
   renderSide(d);
   renderPrice();
@@ -150,6 +205,7 @@ function renderPrice() {
   const bars = {
     dates: slice(c.dates), open: slice(c.open), high: slice(c.high),
     low: slice(c.low), close: slice(c.close), volume: slice(c.volume), signals: slice(c.signals),
+    live: state.data.live_bar,
   };
   const idx = new Map(bars.dates.map((d, i) => [d, i]));
   const markers = c.markers.filter((m) => idx.has(m.date)).map((m) => ({ i: idx.get(m.date), action: m.action }));
@@ -159,11 +215,12 @@ function renderPrice() {
 }
 
 function showOHLC(b, i) {
+  const live = b.live && i === b.dates.length - 1;
   const prev = i > 0 ? b.close[i - 1] : b.open[i];
   const chg = b.close[i] / prev - 1;
   const sig = b.signals[i] ? { B: "BUY", S: "SELL", H: "HOLD" }[b.signals[i]] : "—";
   $("ohlc").innerHTML =
-    `<span>${b.dates[i]}</span>` +
+    `<span>${b.dates[i]}</span>${live ? '<span class="live-tag">LIVE</span>' : ""}` +
     `<span>O <b>${fixed(b.open[i])}</b></span><span>H <b>${fixed(b.high[i])}</b></span>` +
     `<span>L <b>${fixed(b.low[i])}</b></span><span>C <b class="${tone(chg)}">${fixed(b.close[i])}</b></span>` +
     `<span class="${tone(chg)}">${signed(chg)}</span><span>Vol <b>${compact(b.volume[i])}</b></span>` +
@@ -307,7 +364,9 @@ function priceChart(container, b, markers) {
       svg.append(el("line", { x1: x(i), x2: x(i), y1: y(b.high[i]), y2: y(b.low[i]), style: `stroke:${color};stroke-width:1` }));
       const top = y(Math.max(b.open[i], b.close[i]));
       const bottom = y(Math.min(b.open[i], b.close[i]));
-      svg.append(el("rect", { x: x(i) - bw / 2, y: top, width: bw, height: Math.max(1, bottom - top), style: `fill:${color}` }));
+      const liveCandle = b.live && i === n - 1;
+      const body = liveCandle ? `fill:var(--bg);stroke:${color};stroke-width:1` : `fill:${color}`;
+      svg.append(el("rect", { x: x(i) - bw / 2, y: top, width: bw, height: Math.max(1, bottom - top), style: body }));
     }
   }
   if (!candles) {
@@ -331,7 +390,18 @@ function priceChart(container, b, markers) {
   const lastTag = tag(svg, w - pad.r + 2, lastY, fixed(b.close[n - 1]));
   lastTag.querySelector("rect").style.fill = lastUp ? "var(--up)" : "var(--down)";
 
-  crosshair(svg, { w, h, pad, n, x, step, yInv: (py) => min + (1 - (py - pad.t) / priceH) * (max - min), priceH, dates: b.dates }, (i) => showOHLC(b, i), () => showOHLC(b, n - 1));
+  crosshair(
+    svg,
+    { w, h, pad, n, x, step, yInv: (py) => min + (1 - (py - pad.t) / priceH) * (max - min), priceH, dates: b.dates },
+    (i) => {
+      state.hovering = true;
+      showOHLC(b, i);
+    },
+    () => {
+      state.hovering = false;
+      showOHLC(b, n - 1);
+    },
+  );
   container.replaceChildren(svg);
 }
 
@@ -415,6 +485,17 @@ document.querySelector(".tabs").addEventListener("click", (e) => {
   $("tab-backtest").hidden = b.dataset.tab !== "backtest";
   $("tab-log").hidden = b.dataset.tab !== "log";
   if (b.dataset.tab === "backtest" && state.data) renderBacktest(state.data.backtest);
+});
+
+$("refresh").addEventListener("click", () => state.ticker && select(state.ticker, true));
+
+document.addEventListener("visibilitychange", () => {
+  if (!state.data) return;
+  if (document.hidden) clearInterval(state.quoteTimer);
+  else {
+    pollQuote();
+    startQuotes();
+  }
 });
 
 $("search").addEventListener("submit", (e) => {

@@ -7,6 +7,9 @@ CACHE_DIR = PROJECT_ROOT / "data" / "cache"
 
 YEARS_OF_HISTORY = 10
 
+# Downloaded daily bars are reused for this long before downloading again
+CACHE_MINUTES = 15
+
 # The model predicts whether the price will be higher HORIZON trading days from now
 HORIZON = 5
 
@@ -29,4 +32,6 @@ WATCHLIST = {
     "AMZN": "Amazon",
     "TSLA": "Tesla",
     "SPY": "S&P 500 ETF",
+    "BTC-USDT": "Bitcoin",
+    "ETH-USDT": "Ethereum",
 }

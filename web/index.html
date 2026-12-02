@@ -47,6 +47,9 @@
           <button data-range="0">All</button>
         </div>
         <div id="ohlc" class="ohlc num"></div>
+        <button id="refresh" class="icon-btn" title="Reload data" aria-label="Reload data">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9" /><path d="M12.5 1.5v3h-3" /></svg>
+        </button>
       </div>
       <div id="price-chart" class="chart"></div>
       <div class="strip-row"><span class="dim">Signal</span><div id="strip" class="strip"></div></div>
@@ -101,7 +104,8 @@
   </main>
 
   <footer class="statusbar">
-    <span>Yahoo Finance · 1D · delayed</span>
+    <span id="source" class="source"></span>
+    <span id="updated" class="num"></span>
     <span>Not financial advice</span>
     <a href="/docs">API</a>
   </footer>
