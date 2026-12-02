@@ -26,7 +26,8 @@ Daily BUY / SELL / HOLD signals for stocks, ETFs, indices and crypto, from a mod
 | Area | Contents |
 |---|---|
 | Ticker bar | Last price, 1D change, signal, P(up), 52-week range, 20D average volume, RSI 14, MACD histogram, distance from SMA200, annualised volatility |
-| Chart | Candlesticks (6M, 1Y) or close line (3Y and longer), volume, BUY ▲ / SELL ▼ switches, daily signal strip, OHLC readout and crosshair |
+| Chart | Candles or line, zoom and pan, crosshair with price and date tags, in-chart OHLC and indicator legend, BUY ▲ / SELL ▼ switches, daily signal strip |
+| Indicators | Overlays: MA 20, MA 50, MA 200, EMA 21, Bollinger Bands (20, 2). Panes: Volume, RSI 14, MACD (12, 26, 9). Chosen from the Indicators menu and remembered in the browser |
 | Signal | Today's signal and P(up) against the 45% / 55% thresholds |
 | Drivers | Top five features by contribution to today's log-odds |
 | Out-of-sample | Hit rate, always-up rate, edge, ROC-AUC, BUY and SELL precision |
@@ -34,7 +35,18 @@ Daily BUY / SELL / HOLD signals for stocks, ETFs, indices and crypto, from a mod
 | Backtest | Equity curves and total return, CAGR, Sharpe, max drawdown, trades, exposure |
 | Signal log | Every BUY / SELL switch with its price, duration and the stock's move until the next switch |
 
-Press `/` to search any ticker (`GOOGL`, `QQQ`, `^GSPC`, `SOL-USDT`).
+### Chart controls
+
+| Action | Mouse / touch | Keyboard |
+|---|---|---|
+| Zoom | Scroll wheel or trackpad pinch, centred on the cursor. − / + buttons | `+` `-` |
+| Pan | Drag, or scroll sideways on a trackpad | `←` `→` |
+| Reset view | Double-click, or the ⤢ button | `0` |
+| Search ticker | | `/` |
+
+Indicators are computed in the browser (`web/indicators.js`), and a test checks they match the Python implementation the model uses.
+
+Search any ticker: `GOOGL`, `QQQ`, `^GSPC`, `SOL-USDT`.
 
 <p align="center"><img src="docs/terminal-mobile.png" width="300" alt="Terminal on a phone" /></p>
 
@@ -84,7 +96,7 @@ pip install -e ".[dev]"
 
 make run        # terminal at http://127.0.0.1:8000
 make report     # the same analysis in the terminal
-make test       # 53 tests, no internet needed
+make test       # 54 tests, no internet needed
 ```
 
 ### API
@@ -110,8 +122,11 @@ make test       # 53 tests, no internet needed
 │   ├── analysis.py      # everything the terminal needs, for one ticker
 │   ├── api.py           # FastAPI: JSON API and the terminal
 │   └── __main__.py      # python -m catallizo AAPL MSFT
-├── web/                 # trading terminal: HTML, CSS and JavaScript, candlestick charts in SVG (no framework)
-├── tests/               # 53 tests on generated prices and mocked API responses
+├── web/                 # trading terminal, no framework
+│   ├── chart.js         # chart engine: panes, overlays, zoom and pan, crosshair (SVG)
+│   ├── indicators.js    # MA, EMA, Bollinger Bands, RSI, MACD in the browser
+│   └── app.js           # data loading, live quotes, panels
+├── tests/               # 54 tests on generated prices and mocked API responses
 └── docs/                # screenshots
 ```
 

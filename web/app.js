@@ -1,7 +1,25 @@
-"use strict";
+import { PriceChart } from "./chart.js";
+import { OVERLAYS, PANES } from "./indicators.js";
 
 const $ = (id) => document.getElementById(id);
-const state = { data: null, range: 252, ticker: null, quoteTimer: null, hovering: false };
+const state = { data: null, ticker: null, quoteTimer: null };
+
+// ---------- chart preferences (remembered in this browser) ----------
+const PREFS_KEY = "catallizo.chart";
+const defaults = { type: "candles", range: 252, overlays: ["ma20", "ma50"], panes: ["volume"], markers: true, strip: true };
+const prefs = { ...defaults, ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") };
+const savePrefs = () => localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+
+const chart = new PriceChart($("price-chart"));
+const chartOptions = () => ({
+  type: prefs.type,
+  overlays: new Set(prefs.overlays),
+  panes: new Set(prefs.panes),
+  markers: prefs.markers,
+  strip: prefs.strip,
+});
+chart.setOptions(chartOptions());
+chart.range = prefs.range;
 
 // ---------- formatting ----------
 const fixed = (v, d = 2) => v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -92,7 +110,7 @@ function applyQuote(q) {
     c.close[i] = q.price;
     c.high[i] = Math.max(c.high[i], q.price);
     c.low[i] = Math.min(c.low[i], q.price);
-    if (!state.hovering) renderPrice();
+    chart.setData(chartBars(d), { keepView: true });
   }
   renderTicker(d);
   if (q.price !== before) {
@@ -115,7 +133,7 @@ function render() {
   $("source").innerHTML = `<i></i>${d.source} · ${d.delayed ? "delayed" : "real time"}`;
   renderTicker(d);
   renderSide(d);
-  renderPrice();
+  chart.setData(chartBars(d));
   renderBacktest(d.backtest);
   renderLog(d.chart);
   document.title = `${d.ticker} ${fixed(d.price)} · ${d.signal.action} · Catallizo`;
@@ -198,47 +216,14 @@ function renderSide(d) {
   $("params").innerHTML = params.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("");
 }
 
-function renderPrice() {
-  const c = state.data.chart;
-  const start = state.range ? Math.max(0, c.dates.length - state.range) : 0;
-  const slice = (a) => a.slice(start);
-  const bars = {
-    dates: slice(c.dates), open: slice(c.open), high: slice(c.high),
-    low: slice(c.low), close: slice(c.close), volume: slice(c.volume), signals: slice(c.signals),
-    live: state.data.live_bar,
+function chartBars(d) {
+  const c = d.chart;
+  const index = new Map(c.dates.map((date, i) => [date, i]));
+  return {
+    dates: c.dates, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume,
+    signals: c.signals, live: d.live_bar,
+    markers: c.markers.map((m) => ({ i: index.get(m.date), action: m.action })),
   };
-  const idx = new Map(bars.dates.map((d, i) => [d, i]));
-  const markers = c.markers.filter((m) => idx.has(m.date)).map((m) => ({ i: idx.get(m.date), action: m.action }));
-  priceChart($("price-chart"), bars, markers);
-  renderStrip(bars.signals);
-  showOHLC(bars, bars.dates.length - 1);
-}
-
-function showOHLC(b, i) {
-  const live = b.live && i === b.dates.length - 1;
-  const prev = i > 0 ? b.close[i - 1] : b.open[i];
-  const chg = b.close[i] / prev - 1;
-  const sig = b.signals[i] ? { B: "BUY", S: "SELL", H: "HOLD" }[b.signals[i]] : "—";
-  $("ohlc").innerHTML =
-    `<span>${b.dates[i]}</span>${live ? '<span class="live-tag">LIVE</span>' : ""}` +
-    `<span>O <b>${fixed(b.open[i])}</b></span><span>H <b>${fixed(b.high[i])}</b></span>` +
-    `<span>L <b>${fixed(b.low[i])}</b></span><span>C <b class="${tone(chg)}">${fixed(b.close[i])}</b></span>` +
-    `<span class="${tone(chg)}">${signed(chg)}</span><span>Vol <b>${compact(b.volume[i])}</b></span>` +
-    `<span>Sig <b class="${SIDE_CLASS[sig] || ""}">${sig}</b></span>`;
-}
-
-function renderStrip(signals) {
-  const color = { B: "var(--up)", H: "var(--hold)", S: "var(--down)" };
-  const n = signals.length;
-  const svg = el("svg", { viewBox: `0 0 ${n} 1`, preserveAspectRatio: "none" });
-  let from = 0;
-  for (let i = 1; i <= n; i++) {
-    if (i === n || signals[i] !== signals[from]) {
-      if (signals[from]) svg.append(el("rect", { x: from, y: 0, width: i - from, height: 1, style: `fill:${color[signals[from]]}` }));
-      from = i;
-    }
-  }
-  $("strip").replaceChildren(svg);
 }
 
 function renderBacktest(bt) {
@@ -330,81 +315,6 @@ function frame(container, pad) {
   return { svg, w, h, iw: w - pad.l - pad.r, ih: h - pad.t - pad.b };
 }
 
-function priceChart(container, b, markers) {
-  const pad = { l: 8, r: 64, t: 12, b: 22 };
-  const { svg, w, h, iw, ih } = frame(container, pad);
-  const n = b.close.length;
-  const candles = n <= 400;
-  const volH = ih * 0.18;
-  const priceH = ih - volH - 8;
-
-  const lo = Math.min(...(candles ? b.low : b.close));
-  const hi = Math.max(...(candles ? b.high : b.close));
-  const padY = (hi - lo) * 0.06;
-  const min = lo - padY;
-  const max = hi + padY;
-  const step = iw / n;
-  const x = (i) => pad.l + step * (i + 0.5);
-  const y = (v) => pad.t + (1 - (v - min) / (max - min)) * priceH;
-  const vMax = Math.max(...b.volume) || 1;
-  const vy = (v) => pad.t + ih - (v / vMax) * volH;
-
-  for (const t of ticks(min, max, 6)) {
-    svg.append(el("line", { class: "grid-line", x1: pad.l, x2: w - pad.r, y1: y(t), y2: y(t) }));
-    svg.append(el("text", { class: "axis", x: w - pad.r + 8, y: y(t) + 4 }, fixed(t)));
-  }
-  dateTicks(b.dates, x, iw, (xx, label) => svg.append(el("text", { class: "axis", x: xx, y: h - 6, "text-anchor": "middle" }, label)));
-
-  const bw = Math.max(1, step * 0.7);
-  for (let i = 0; i < n; i++) {
-    const up = b.close[i] >= (candles ? b.open[i] : b.close[i - 1] ?? b.close[i]);
-    const color = up ? "var(--up)" : "var(--down)";
-    svg.append(el("rect", { x: x(i) - bw / 2, y: vy(b.volume[i]), width: bw, height: pad.t + ih - vy(b.volume[i]), style: `fill:${color};opacity:.35` }));
-    if (candles) {
-      svg.append(el("line", { x1: x(i), x2: x(i), y1: y(b.high[i]), y2: y(b.low[i]), style: `stroke:${color};stroke-width:1` }));
-      const top = y(Math.max(b.open[i], b.close[i]));
-      const bottom = y(Math.min(b.open[i], b.close[i]));
-      const liveCandle = b.live && i === n - 1;
-      const body = liveCandle ? `fill:var(--bg);stroke:${color};stroke-width:1` : `fill:${color}`;
-      svg.append(el("rect", { x: x(i) - bw / 2, y: top, width: bw, height: Math.max(1, bottom - top), style: body }));
-    }
-  }
-  if (!candles) {
-    const d = b.close.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
-    svg.append(el("path", { d, style: "fill:none;stroke:var(--text);stroke-width:1.2" }));
-  }
-
-  for (const m of markers) {
-    const buy = m.action === "BUY";
-    const cx = x(m.i);
-    const cy = buy ? y(candles ? b.low[m.i] : b.close[m.i]) + 10 : y(candles ? b.high[m.i] : b.close[m.i]) - 10;
-    const s = 5;
-    const pts = buy ? `${cx},${cy - s} ${cx - s},${cy + s} ${cx + s},${cy + s}` : `${cx},${cy + s} ${cx - s},${cy - s} ${cx + s},${cy - s}`;
-    svg.append(el("polygon", { points: pts, style: `fill:${buy ? "var(--up)" : "var(--down)"}` }));
-  }
-
-  // last price line and tag
-  const lastY = y(b.close[n - 1]);
-  const lastUp = n < 2 || b.close[n - 1] >= b.close[n - 2];
-  svg.append(el("line", { x1: pad.l, x2: w - pad.r, y1: lastY, y2: lastY, style: `stroke:${lastUp ? "var(--up)" : "var(--down)"};stroke-dasharray:2 3;opacity:.7` }));
-  const lastTag = tag(svg, w - pad.r + 2, lastY, fixed(b.close[n - 1]));
-  lastTag.querySelector("rect").style.fill = lastUp ? "var(--up)" : "var(--down)";
-
-  crosshair(
-    svg,
-    { w, h, pad, n, x, step, yInv: (py) => min + (1 - (py - pad.t) / priceH) * (max - min), priceH, dates: b.dates },
-    (i) => {
-      state.hovering = true;
-      showOHLC(b, i);
-    },
-    () => {
-      state.hovering = false;
-      showOHLC(b, n - 1);
-    },
-  );
-  container.replaceChildren(svg);
-}
-
 function equityChart(container, bt, onHover) {
   const pad = { l: 8, r: 64, t: 10, b: 22 };
   const { svg, w, h, iw, ih } = frame(container, pad);
@@ -470,13 +380,68 @@ function crosshair(svg, g, onMove, onLeave) {
 }
 
 // ---------- events ----------
+function syncToolbar() {
+  document.querySelectorAll("#ranges button").forEach((b) => b.classList.toggle("on", Number(b.dataset.range) === prefs.range));
+  document.querySelectorAll("#chart-type button").forEach((b) => b.classList.toggle("on", b.dataset.type === prefs.type));
+  const active = prefs.overlays.length + prefs.panes.length;
+  $("ind-count").textContent = active ? active : "";
+}
+
 $("ranges").addEventListener("click", (e) => {
   const b = e.target.closest("button");
-  if (!b || !state.data) return;
-  state.range = Number(b.dataset.range);
-  document.querySelectorAll("#ranges button").forEach((x) => x.classList.toggle("on", x === b));
-  renderPrice();
+  if (!b) return;
+  prefs.range = Number(b.dataset.range);
+  savePrefs();
+  syncToolbar();
+  chart.setRange(prefs.range);
 });
+
+$("chart-type").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  prefs.type = b.dataset.type;
+  savePrefs();
+  syncToolbar();
+  chart.setOptions(chartOptions());
+});
+
+// Indicators menu
+function buildIndicatorMenu() {
+  const row = (attr, key, label, checked, color) =>
+    `<label class="menu-item"><input type="checkbox" ${attr}="${key}" ${checked ? "checked" : ""} />` +
+    `<i style="background:${color || "transparent"}"></i>${label}</label>`;
+  $("ind-menu").innerHTML =
+    `<div class="menu-group">Main chart</div>` +
+    Object.entries(OVERLAYS).map(([k, o]) => row("data-overlay", k, o.label, prefs.overlays.includes(k), o.color)).join("") +
+    `<div class="menu-group">Panes</div>` +
+    Object.entries(PANES).map(([k, p]) => row("data-pane", k, p.label, prefs.panes.includes(k))).join("") +
+    `<div class="menu-group">Model</div>` +
+    row("data-opt", "markers", "Signal switches ▲▼", prefs.markers) +
+    row("data-opt", "strip", "Daily signal strip", prefs.strip);
+}
+
+$("ind-menu").addEventListener("change", (e) => {
+  const input = e.target;
+  const toggle = (list, key) => (input.checked ? [...new Set([...list, key])] : list.filter((k) => k !== key));
+  if (input.dataset.overlay) prefs.overlays = toggle(prefs.overlays, input.dataset.overlay);
+  if (input.dataset.pane) prefs.panes = toggle(prefs.panes, input.dataset.pane);
+  if (input.dataset.opt) prefs[input.dataset.opt] = input.checked;
+  savePrefs();
+  syncToolbar();
+  chart.setOptions(chartOptions());
+});
+
+$("ind-btn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  $("ind-menu").hidden = !$("ind-menu").hidden;
+});
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".menu-wrap")) $("ind-menu").hidden = true;
+});
+
+$("zoom-in").addEventListener("click", () => chart.zoom(0.8));
+$("zoom-out").addEventListener("click", () => chart.zoom(1.25));
+$("zoom-reset").addEventListener("click", () => chart.reset());
 
 document.querySelector(".tabs").addEventListener("click", (e) => {
   const b = e.target.closest("button");
@@ -506,17 +471,32 @@ $("search").addEventListener("submit", (e) => {
 });
 
 document.addEventListener("keydown", (e) => {
-  if (e.key === "/" && document.activeElement !== $("search-input")) {
+  if (document.activeElement === $("search-input")) return;
+  const view = chart.view;
+  const actions = {
+    "/": () => $("search-input").focus(),
+    "+": () => chart.zoom(0.8),
+    "=": () => chart.zoom(0.8),
+    "-": () => chart.zoom(1.25),
+    ArrowLeft: () => chart.pan(-view.count * 0.1),
+    ArrowRight: () => chart.pan(view.count * 0.1),
+    "0": () => chart.reset(),
+    Escape: () => ($("ind-menu").hidden = true),
+  };
+  if (actions[e.key] && !e.ctrlKey && !e.metaKey && !e.altKey) {
     e.preventDefault();
-    $("search-input").focus();
+    actions[e.key]();
   }
 });
 
 let resizeTimer;
 window.addEventListener("resize", () => {
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => state.data && render(), 120);
+  resizeTimer = setTimeout(() => state.data && renderBacktest(state.data.backtest), 120);
 });
+
+buildIndicatorMenu();
+syncToolbar();
 
 (async () => {
   try {
