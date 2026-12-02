@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Catallizo · Signals, tested honestly</title>
+  <meta name="description" content="BUY / SELL / HOLD stock signals from price history, with an honest backtest." />
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 22 L12 14 L18 19 L28 8" /><circle cx="28" cy="8" r="3" /></svg>
+      <div>
+        <span class="wordmark">catallizo</span>
+        <span class="tagline">Signals, tested honestly.</span>
+      </div>
+    </div>
+    <span class="pill">Not financial advice</span>
+  </header>
+
+  <nav class="tickers" aria-label="Choose a stock">
+    <div id="watchlist" class="chips"></div>
+    <form id="search" class="search" autocomplete="off">
+      <input id="search-input" type="text" placeholder="Any ticker: GOOGL, META, KO…" aria-label="Ticker symbol" maxlength="15" />
+      <button type="submit">Analyse</button>
+    </form>
+  </nav>
+
+  <main id="app">
+    <p id="status" class="status" role="status"></p>
+
+    <section class="hero card" id="hero">
+      <div class="quote">
+        <div class="quote-head">
+          <h1 id="ticker">—</h1>
+          <span id="name" class="muted"></span>
+        </div>
+        <div class="price-row">
+          <span id="price" class="mono big">—</span>
+          <span id="change" class="mono change"></span>
+        </div>
+        <span id="asof" class="muted small"></span>
+
+        <div class="signal-block">
+          <span class="eyebrow">Signal for the next <span id="horizon">5</span> trading days</span>
+          <div id="signal" class="signal">—</div>
+          <p id="signal-text" class="signal-text"></p>
+          <div class="meter" aria-hidden="true">
+            <div class="zone sell"><span>SELL</span></div><div class="zone hold"></div><div class="zone buy"><span>BUY</span></div>
+            <div id="needle" class="needle"><span id="needle-label" class="mono"></span></div>
+          </div>
+          <div class="meter-scale mono"><span style="left:0">0%</span><span style="left:45%">45</span><span style="left:55%">55</span><span style="left:100%">100%</span></div>
+        </div>
+      </div>
+
+      <div class="reasons">
+        <h2>Why the model thinks so</h2>
+        <p class="muted small">Biggest influences on today's prediction. Bars to the right push towards <b class="up">up</b>, to the left towards <b class="down">down</b>.</p>
+        <ul id="reasons"></ul>
+      </div>
+    </section>
+
+    <section class="card chart-card">
+      <div class="card-head">
+        <h2>Price and past signals</h2>
+        <div class="ranges" id="ranges" role="tablist">
+          <button data-range="126">6M</button>
+          <button data-range="252">1Y</button>
+          <button data-range="756" class="active">3Y</button>
+          <button data-range="1260">5Y</button>
+          <button data-range="0">Max</button>
+        </div>
+      </div>
+      <div class="chart" id="price-chart"></div>
+      <div class="strip" id="signal-strip" aria-label="Daily signal"></div>
+      <p class="legend small"><span class="swatch buy"></span>BUY <span class="swatch hold"></span>HOLD <span class="swatch sell"></span>SELL <span class="dot buy"></span>switched to BUY <span class="dot sell"></span>switched to SELL <span class="muted">· every signal made out-of-sample, by a model that had only seen earlier days</span></p>
+    </section>
+
+    <div class="grid-2">
+      <section class="card">
+        <div class="card-head"><h2>If you had followed the signals</h2></div>
+        <div class="chart small-chart" id="equity-chart"></div>
+        <p class="legend small"><span class="line strategy"></span>Signal strategy <span class="line hold"></span>Buy &amp; hold <span class="muted" id="bt-since"></span></p>
+        <table class="metrics mono" id="bt-table"></table>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>Indicators today</h2></div>
+        <div class="tiles" id="tiles"></div>
+      </section>
+    </div>
+
+    <section class="card honesty">
+      <div class="card-head"><h2>Is the model any good?</h2></div>
+      <div class="honesty-grid">
+        <div>
+          <div class="bars" id="hit-bars"></div>
+          <p class="small muted" id="honesty-detail"></p>
+        </div>
+        <p id="verdict" class="verdict"></p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Educational project. Prices from Yahoo Finance; past performance says little about the future. Nothing here is financial advice.</p>
+    <p><a href="https://github.com/chapi1420/Catallizo_predictions">Source on GitHub</a> · <a href="/docs">API docs</a></p>
+  </footer>
+
+  <div id="tooltip" class="tooltip mono" hidden></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

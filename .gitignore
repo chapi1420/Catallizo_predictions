@@ -1,5 +1,18 @@
-.vscode/
+# Downloaded prices (re-downloaded automatically; Yahoo data isn't ours to redistribute)
+data/
+
+# Python
 __pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
 .ipynb_checkpoints/
+
+# Secrets, editors, OS
 .env
-*.csv
+.vscode/
+.idea/
+.DS_Store
