@@ -1,4 +1,4 @@
-"""Everything the dashboard shows for one ticker, in one JSON-ready dictionary."""
+"""Everything the terminal shows for one ticker, in one JSON-ready dictionary."""
 
 from datetime import date
 from functools import lru_cache
@@ -8,7 +8,15 @@ import pandas as pd
 from sklearn.metrics import roc_auc_score
 
 from catallizo.backtest import run_backtest
-from catallizo.config import BUY_THRESHOLD, HORIZON, SELL_THRESHOLD, TRADING_DAYS_PER_YEAR, WATCHLIST
+from catallizo.config import (
+    BUY_THRESHOLD,
+    HORIZON,
+    N_SPLITS,
+    SELL_THRESHOLD,
+    TRADING_COST,
+    TRADING_DAYS_PER_YEAR,
+    WATCHLIST,
+)
 from catallizo.data import fetch_prices, normalize_ticker
 from catallizo.features import FEATURES, build_features, build_target
 from catallizo.model import explain, make_model, walk_forward_probabilities
@@ -125,7 +133,11 @@ def analyze_prices(ticker: str, prices: pd.DataFrame) -> dict:
         "indicators": indicator_readings(features.iloc[-1]),
         "chart": {
             "dates": [d.date().isoformat() for d in close.index],
+            "open": round_list(prices["open"], 2),
+            "high": round_list(prices["high"], 2),
+            "low": round_list(prices["low"], 2),
             "close": round_list(close, 2),
+            "volume": [int(v) for v in prices["volume"].fillna(0)],
             "signals": [None if pd.isna(a) else a[0] for a in signals.reindex(close.index)],
             "markers": [
                 {"date": d.date().isoformat(), "action": a, "price": round(float(close.loc[d]), 2)}
@@ -140,6 +152,16 @@ def analyze_prices(ticker: str, prices: pd.DataFrame) -> dict:
             "buy_hold_metrics": backtest["buy_hold"],
         },
         "evaluation": evaluate(probabilities, y[labelled]),
+        "parameters": {
+            "model": "Logistic regression, C=0.1",
+            "features": len(FEATURES),
+            "training_days": int(labelled.sum()),
+            "validation": f"Walk-forward, {N_SPLITS} folds, {HORIZON}-day gap",
+            "horizon_days": HORIZON,
+            "buy_threshold": BUY_THRESHOLD,
+            "sell_threshold": SELL_THRESHOLD,
+            "trading_cost": TRADING_COST,
+        },
     }
 
 

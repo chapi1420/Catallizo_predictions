@@ -6,17 +6,17 @@ from catallizo import indicators
 from catallizo.config import HORIZON
 
 FEATURES = {
-    "return_1d": "1-day return",
-    "return_5d": "1-week return",
-    "return_20d": "1-month return",
-    "return_60d": "3-month return",
-    "rsi": "RSI (14)",
-    "macd_histogram": "MACD histogram",
-    "bollinger_b": "Position in Bollinger Bands",
-    "vs_sma50": "Distance from 50-day average",
-    "vs_sma200": "Distance from 200-day average",
-    "volatility_20d": "1-month volatility",
-    "volume_z": "Unusual volume",
+    "return_1d": "Return 1D",
+    "return_5d": "Return 5D",
+    "return_20d": "Return 20D",
+    "return_60d": "Return 60D",
+    "rsi": "RSI 14",
+    "macd_histogram": "MACD hist",
+    "bollinger_b": "Bollinger %B",
+    "vs_sma50": "vs SMA50",
+    "vs_sma200": "vs SMA200",
+    "volatility_20d": "Volatility 20D",
+    "volume_z": "Volume z",
 }
 
 

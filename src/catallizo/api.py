@@ -1,4 +1,4 @@
-"""Web server: the JSON API and the dashboard.
+"""Web server: the JSON API and the trading terminal.
 
 Run with:  uvicorn catallizo.api:app --reload
 Open:      http://127.0.0.1:8000

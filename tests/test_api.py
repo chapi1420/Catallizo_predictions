@@ -30,10 +30,13 @@ def test_analysis_has_everything_the_dashboard_needs(client):
     assert body["signal"]["action"] in {"BUY", "SELL", "HOLD"}
     assert 0 <= body["signal"]["probability_up"] <= 1
     assert len(body["reasons"]) == 5
-    assert len(body["chart"]["dates"]) == len(body["chart"]["close"]) == len(body["chart"]["signals"])
+    chart = body["chart"]
+    columns = ("dates", "open", "high", "low", "close", "volume", "signals")
+    assert {len(chart[k]) for k in columns} == {len(chart["dates"])}
     assert len(body["backtest"]["dates"]) == len(body["backtest"]["strategy"])
     assert 0 <= body["evaluation"]["hit_rate"] <= 1
     assert set(body["indicators"]) == {"rsi", "macd", "trend", "volatility"}
+    assert body["parameters"]["horizon_days"] == body["signal"]["horizon_days"]
 
 
 def test_unknown_ticker_is_404(client):
@@ -45,5 +48,5 @@ def test_invalid_ticker_is_404(client):
 
 
 def test_dashboard_and_static_files(client):
-    assert "catallizo" in client.get("/").text
+    assert "<title>Catallizo</title>" in client.get("/").text
     assert client.get("/static/app.js").status_code == 200
