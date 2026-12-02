@@ -1,8 +1,5 @@
 """Everything the terminal shows for one ticker, in one JSON-ready dictionary."""
 
-from datetime import date
-from functools import lru_cache
-
 import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score
@@ -17,7 +14,7 @@ from catallizo.config import (
     TRADING_DAYS_PER_YEAR,
     WATCHLIST,
 )
-from catallizo.data import fetch_prices, normalize_ticker
+from catallizo.data import OKX, fetch_prices, normalize_ticker, source_of
 from catallizo.features import FEATURES, build_features, build_target
 from catallizo.model import explain, make_model, walk_forward_probabilities
 from catallizo.signals import BUY, SELL, signal_changes, to_signal, to_signals
@@ -82,7 +79,8 @@ def round_list(values, digits: int = 4) -> list:
     return [None if pd.isna(v) else round(float(v), digits) for v in values]
 
 
-def analyze_prices(ticker: str, prices: pd.DataFrame) -> dict:
+def model_results(prices: pd.DataFrame) -> dict:
+    """Everything that needs the model. Only ever sees complete bars."""
     features = build_features(prices)
     target = build_target(prices)
 
@@ -93,7 +91,7 @@ def analyze_prices(ticker: str, prices: pd.DataFrame) -> dict:
     probabilities = walk_forward_probabilities(X[labelled], y[labelled])
     final_model = make_model().fit(X[labelled], y[labelled])
 
-    # Today's signal comes from the model trained on all labelled history
+    # The current signal comes from the model trained on all labelled history
     today = X.iloc[[-1]]
     probability = float(final_model.predict_proba(today)[0, 1])
     contributions = explain(final_model, today)
@@ -107,30 +105,70 @@ def analyze_prices(ticker: str, prices: pd.DataFrame) -> dict:
         for name in contributions.abs().sort_values(ascending=False).index[:5]
     ]
 
-    # Out-of-sample signals for the history chart and the backtest (unlabelled recent days included)
+    # Out-of-sample signals for the chart and the backtest (unlabelled recent days included)
     history_probabilities = pd.concat(
         [probabilities, pd.Series(final_model.predict_proba(X[~labelled])[:, 1], index=X.index[~labelled])]
     ).dropna()
     signals = to_signals(history_probabilities)
-    backtest = run_backtest(prices["close"], signals)
-    changes = signal_changes(signals)
+
+    return {
+        "probability": probability,
+        "reasons": reasons,
+        "indicators": indicator_readings(features.iloc[-1]),
+        "signals": signals,
+        "backtest": run_backtest(prices["close"], signals),
+        "evaluation": evaluate(probabilities, y[labelled]),
+        "training_days": int(labelled.sum()),
+    }
+
+
+# Model results keyed by the complete bars they were computed from, so they're only
+# recomputed when a new day closes (or the history changes)
+_model_cache: dict[tuple, dict] = {}
+
+
+def cached_model_results(ticker: str, complete: pd.DataFrame) -> dict:
+    key = (ticker, complete.index[-1], len(complete), round(float(complete["close"].iloc[-1]), 6))
+    if key not in _model_cache:
+        if len(_model_cache) > 64:
+            _model_cache.clear()
+        _model_cache[key] = model_results(complete)
+    return _model_cache[key]
+
+
+def analyze_prices(ticker: str, prices: pd.DataFrame) -> dict:
+    if "complete" not in prices:
+        prices = prices.assign(complete=True)
+    complete = prices[prices["complete"].astype(bool)]
+    live_bar = bool(len(prices) > len(complete) and not prices["complete"].iloc[-1])
+    m = cached_model_results(ticker, complete)
 
     close = prices["close"]
+    last_complete_close = float(complete["close"].iloc[-1])
+    price = float(close.iloc[-1])
+    reference = last_complete_close if live_bar else float(complete["close"].iloc[-2])
+    signals, backtest, changes = m["signals"], m["backtest"], signal_changes(m["signals"])
+    source = source_of(ticker)
+
     return {
         "ticker": ticker,
         "name": WATCHLIST.get(ticker, ticker),
-        "as_of": close.index[-1].date().isoformat(),
-        "price": round(float(close.iloc[-1]), 2),
-        "change_1d": round(float(close.iloc[-1] / close.iloc[-2] - 1), 4),
+        "source": source,
+        "delayed": source != OKX,
+        "as_of": complete.index[-1].date().isoformat(),
+        "live_bar": live_bar,
+        "price": round(price, 2),
+        "previous_close": round(reference, 2),
+        "change_1d": round(price / reference - 1, 4),
         "signal": {
-            "action": to_signal(probability),
-            "probability_up": round(probability, 4),
+            "action": to_signal(m["probability"]),
+            "probability_up": round(m["probability"], 4),
             "horizon_days": HORIZON,
             "buy_threshold": BUY_THRESHOLD,
             "sell_threshold": SELL_THRESHOLD,
         },
-        "reasons": reasons,
-        "indicators": indicator_readings(features.iloc[-1]),
+        "reasons": m["reasons"],
+        "indicators": m["indicators"],
         "chart": {
             "dates": [d.date().isoformat() for d in close.index],
             "open": round_list(prices["open"], 2),
@@ -151,11 +189,11 @@ def analyze_prices(ticker: str, prices: pd.DataFrame) -> dict:
             "strategy_metrics": backtest["strategy"],
             "buy_hold_metrics": backtest["buy_hold"],
         },
-        "evaluation": evaluate(probabilities, y[labelled]),
+        "evaluation": m["evaluation"],
         "parameters": {
             "model": "Logistic regression, C=0.1",
             "features": len(FEATURES),
-            "training_days": int(labelled.sum()),
+            "training_days": m["training_days"],
             "validation": f"Walk-forward, {N_SPLITS} folds, {HORIZON}-day gap",
             "horizon_days": HORIZON,
             "buy_threshold": BUY_THRESHOLD,
@@ -165,11 +203,7 @@ def analyze_prices(ticker: str, prices: pd.DataFrame) -> dict:
     }
 
 
-@lru_cache(maxsize=64)
-def _cached_analysis(ticker: str, day: date) -> dict:
-    return analyze_prices(ticker, fetch_prices(ticker))
-
-
-def analyze(ticker: str) -> dict:
-    """Full analysis for a ticker. Cached for the rest of the day."""
-    return _cached_analysis(normalize_ticker(ticker), date.today())
+def analyze(ticker: str, refresh: bool = False) -> dict:
+    """Full analysis for a ticker. Prices are cached for a few minutes, model results until a new day closes."""
+    ticker = normalize_ticker(ticker)
+    return analyze_prices(ticker, fetch_prices(ticker, refresh=refresh))
