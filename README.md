@@ -10,6 +10,17 @@ Daily BUY / SELL / HOLD signals for stocks, ETFs, indices and crypto, from a mod
 
 > Not financial advice.
 
+## Data
+
+| Asset | Source | Freshness |
+|---|---|---|
+| Crypto (`BTC-USDT`, `ETH-USDC`, …) | [OKX public market API](https://www.okx.com/docs-v5/en/#public-data-rest-api) | Real time. Price updates every 3 s. |
+| Stocks, ETFs, indices (`AAPL`, `QQQ`, `^GSPC`, …) | Yahoo Finance via `yfinance` | Delayed. Price updates every 30 s. |
+
+- **Daily candles** are cached for 15 minutes. The ↻ button forces a fresh download.
+- **The live candle:** while today's candle is still forming (market open, or the current UTC day for crypto), it's drawn hollow and tagged **LIVE**. It's never used by the model: signals, metrics and backtests use completed days only. "As of" in the signal panel is the last completed close.
+- **Ticker names:** crypto quoted in `-USD` maps to its USDT pair on OKX (`BTC-USD` → `BTC-USDT`).
+
 ## Interface
 
 | Area | Contents |
@@ -23,7 +34,7 @@ Daily BUY / SELL / HOLD signals for stocks, ETFs, indices and crypto, from a mod
 | Backtest | Equity curves and total return, CAGR, Sharpe, max drawdown, trades, exposure |
 | Signal log | Every BUY / SELL switch with its price, duration and the stock's move until the next switch |
 
-Press `/` to search any ticker Yahoo Finance knows (`GOOGL`, `QQQ`, `^GSPC`, `BTC-USD`).
+Press `/` to search any ticker (`GOOGL`, `QQQ`, `^GSPC`, `SOL-USDT`).
 
 <p align="center"><img src="docs/terminal-mobile.png" width="300" alt="Terminal on a phone" /></p>
 
@@ -54,7 +65,7 @@ Yahoo Finance ──► daily prices ──► 11 features ──► logistic re
                                        walk-forward test ┴─► hit rate, ROC-AUC, backtest
 ```
 
-1. **Data:** 10 years of daily open, high, low, close and volume (split- and dividend-adjusted), cached on disk for 6 hours.
+1. **Data:** up to 10 years of daily open, high, low, close and volume: split- and dividend-adjusted from Yahoo Finance, or from OKX for crypto. Only completed days are used.
 2. **Features**, each using only information available at that day's close: returns over 1 day, 1 week, 1 month and 3 months, RSI, MACD histogram, position in the Bollinger Bands, distance from the 50- and 200-day averages, volatility and unusual volume.
 3. **Target:** is the close 5 trading days later higher than today's close?
 4. **Model:** a strongly regularised logistic regression. It's simple, fast enough to retrain on every request, and fully explainable: each feature's push on today's prediction is exactly its coefficient times its standardised value.
@@ -73,7 +84,7 @@ pip install -e ".[dev]"
 
 make run        # terminal at http://127.0.0.1:8000
 make report     # the same analysis in the terminal
-make test       # 39 tests, no internet needed
+make test       # 53 tests, no internet needed
 ```
 
 ### API
@@ -81,7 +92,8 @@ make test       # 39 tests, no internet needed
 | Endpoint | Returns |
 |---|---|
 | `GET /api/watchlist` | The default tickers |
-| `GET /api/analysis/{ticker}` | Signal, reasons, indicators, price history with daily signals, backtest and evaluation |
+| `GET /api/analysis/{ticker}` | Signal, reasons, indicators, price history with daily signals, backtest and evaluation. Add `?refresh=true` to skip the cache. |
+| `GET /api/quote/{ticker}` | Latest price, its time, and the source (real time or delayed) |
 | `GET /docs` | Interactive API documentation |
 
 ## Project structure
@@ -89,7 +101,7 @@ make test       # 39 tests, no internet needed
 ```
 ├── src/catallizo/
 │   ├── config.py        # horizon, thresholds, trading cost, watchlist
-│   ├── data.py          # download from Yahoo Finance, clean, cache
+│   ├── data.py          # OKX (crypto) and Yahoo Finance (stocks): candles, live quotes, cache
 │   ├── indicators.py    # RSI, MACD, Bollinger Bands, moving averages, volatility
 │   ├── features.py      # features and target
 │   ├── model.py         # model, walk-forward evaluation, explanations
@@ -99,7 +111,7 @@ make test       # 39 tests, no internet needed
 │   ├── api.py           # FastAPI: JSON API and the terminal
 │   └── __main__.py      # python -m catallizo AAPL MSFT
 ├── web/                 # trading terminal: HTML, CSS and JavaScript, candlestick charts in SVG (no framework)
-├── tests/               # 39 tests on generated prices
+├── tests/               # 53 tests on generated prices and mocked API responses
 └── docs/                # screenshots
 ```
 
@@ -112,7 +124,7 @@ make test       # 39 tests, no internet needed
 
 ## Tech
 
-Python · pandas · scikit-learn · yfinance · FastAPI · vanilla JavaScript with SVG candlestick charts · pytest · Ruff · GitHub Actions
+Python · pandas · scikit-learn · OKX API · yfinance · FastAPI · vanilla JavaScript with SVG candlestick charts · pytest · Ruff · GitHub Actions
 
 ## Author
 
